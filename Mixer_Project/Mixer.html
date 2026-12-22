@@ -1,0 +1,120 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Micro-reagent mixer · Uno simulation</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1200px;background:#eef2f5;color:#15283b;font:14px system-ui;padding:24px}header,.row,label{display:flex;align-items:center;justify-content:space-between;gap:8px}header{margin-bottom:20px}h1{margin:5px 0;font-size:clamp(23px,3vw,34px);letter-spacing:-1.3px}small,b,output{font:600 12px monospace;color:#087469}small{letter-spacing:1.4px}h2{font-size:16px;margin:0 0 16px}.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}section,article{background:white;border:1px solid #dae2e8;border-radius:18px;padding:20px;min-width:0}section{background:#0d2233;color:white;display:flex;flex-direction:column}section small,section b{color:#60e3c8}canvas{width:100%;display:block}#chamber{margin:auto;max-width:570px}button,select,input{font:inherit;color:inherit;min-width:0}button,select,input:not([type=range]){background:#f2f6f8;border:1px solid #dce4ea;padding:10px;border-radius:9px}button{cursor:pointer;font-weight:600}button:hover{filter:brightness(.93)}button.on,#go{background:#08796b;color:white;border-color:transparent}button:disabled{opacity:.5;cursor:default}.row>*{flex:1}.row{margin:10px 0}label{margin:13px 0 3px;font-weight:500}input[type=range]{width:100%;accent-color:#078376}input[type=number]{width:84px}p{color:#546879;line-height:1.5;margin:9px 0;font-size:13px}section p{color:#adbfcd}#oled{color:#9cf4ec;background:#07141e;border:1px solid #345167;padding:13px;border-radius:10px;font:14px/1.55 monospace;white-space:pre-wrap;margin:0}details{padding:12px 0;border-top:1px solid #dde4ea}summary{cursor:pointer;font-weight:600}.wide{margin-top:16px}#log{font:13px monospace;overflow-wrap:anywhere}#keys{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.pill{background:#daf3ec;padding:8px 12px;border-radius:22px}#msg{color:#855012;min-height:20px}#trace{height:108px}#cmd{flex:4;width:100%}#stop{color:#ac3636}hr{border:0;border-top:1px solid #dce4ea;margin:17px 0}#go{flex:2}
+@media(max-width:760px){body{padding:12px}.grid{grid-template-columns:1fr}section,article{padding:14px}header{flex-wrap:wrap}.pill{font-size:11px}}
+</style>
+<header><div><small>ACOUSTICS LAB &nbsp; / &nbsp; UNO R3</small><h1>Micro-reagent mixer</h1></div><b class=pill>● VIRTUAL DEVICE</b></header>
+<main class=grid>
+<section><header><small>01 &nbsp; STANDING WAVE</small><b>40.00 kHz</b></header>
+<canvas id=chamber width=1100 height=840 aria-label="Side view of opposing arrays and moving pressure nodes"></canvas>
+<pre id=oled></pre><p id=caption></p></section>
+<article><h2>Experiment controls</h2>
+<div class=row><button id=one class=on>01 · Foam bead</button><button id=two>02 · Droplets</button></div>
+<label>Phase · A0 <output id=angle></output></label><input aria-label=Phase id=phase type=range min=0 max=400 value=0>
+<div class=row><button onclick="dial(0)">0°</button><button onclick="dial(100)">90°</button><button onclick="dial(200)">180°</button><button onclick="dial(400)">360°</button></div>
+<label>Sample <select id=material><option>Foam bead</option><option>Water</option><option>Ethanol</option><option>Saline</option></select></label>
+<label>Combined mass (mg) <input id=mass type=number min=.001 max=999 step=any value=1></label>
+<details><summary>4 × 3 keypad · <output id=entry>Enter mass</output></summary><div id=keys></div><p>* cycles mass, time and phase. # applies the entry. With no entry, # starts the droplet demo. Use the mass box for decimals.</p></details>
+<label>Stir time (s) <input id=duration type=number value=10 min=1 max=120></label>
+<div class=row><button id=go>Start bead sweep</button><button id=stop>Stop</button></div><p id=msg role=status></p>
+<hr><h2>Virtual sensors</h2>
+<label>Temperature · D2 <output id=tout></output></label><input aria-label=Temperature type=range id=t min=15 max=35 step=.1 value=25>
+<label>Humidity · D2 <output id=hout></output></label><input aria-label=Humidity type=range id=h min=0 max=100 value=50>
+<label>Drive rail · A1 <output id=vout></output></label><input aria-label=Voltage type=range id=v min=0 max=12 step=.1 value=12>
+<p id=gap></p></article></main>
+<article class=wide><header><div><small>02 &nbsp; TELEMETRY / 5 Hz</small><h2 style="margin:6px 0">Phase history · last 30 s</h2></div><button id=csv>Export CSV ↓</button></header>
+<canvas id=trace width=1600 height=160></canvas><p id=log></p>
+<form class=row id=consoleForm><input id=cmd aria-label="Serial command" placeholder="SET_PHASE:90"><button>Send</button></form>
+<p>Virtual UART · 115200 baud &nbsp; / &nbsp; SET_PHASE:90 &nbsp; SET_MASS:2 &nbsp; AUTO_MIX:10 &nbsp; STOP</p>
+<details><summary>Timer1 and Uno pin monitor</summary><p>Ideal logic over two periods (50 µs). D8/D9 drive the upper bridge and D10/D11 the lower. These are calculated levels. No physical signals are generated.</p><canvas id=scope width=1200 height=220></canvas><p id=timer></p><p>D0/D1 UART · D2 DHT22 · D3–D7, D12, A2 keypad · A0 potentiometer · A1 voltage divider · A4/A5 OLED · A3 optional buzzer · D13 spare.</p></details>
+<details open><summary>What the model can demonstrate</summary><p>Ideal equal plane waves give spacing d = (331.3 + 0.606T + 0.0124RH) / 80 mm and travel d × phase / 360°. At 360° the pattern repeats and the tracked node has moved one spacing. The model assumes a tuned 12-spacing cavity. DHT22 inputs refresh every 2 seconds.</p>
+<p>STABLE is a demo rule only. The assumed limits are 3 mg for foam, 12 mg for droplets and a minimum 10 V rail. Sample names are labels. No force, gravity, fluid dynamics, sterility or mixing quality is measured. The droplet animation scripts contact over 3 seconds. Phase alone shifts all nodes equally. The blue and yellow colours represent tracers.</p></details></article>
+<script>
+const $=id=>document.getElementById(id),put=(id,x)=>$(id).textContent=x,num=id=>+$(id).value;
+let stage=1,T=25,H=50,q=0,mode='MANUAL LIFT',start=0,seconds=10,rows=[],menu=0,buf='',progress=0;
+const d=()=> (331.3+.606*T+.0124*H)/80,adc=()=>Math.round(num('v')*1023/25),rail=()=>adc()*25/1023;
+function statusText(){return !(num('mass')>0&&num('mass')<=999)?'INVALID MASS':rail()<10?'LOW FORCE':num('mass')>(stage===1?3:12)?'OVERWEIGHT':'STABLE'}
+function idle(message='Manual control restored.'){mode='MANUAL LIFT';q=num('phase');progress=0;put('msg',message)}
+function dial(n){$('phase').value=n;idle('Turn the phase control to move the tracked node.')}
+$('phase').oninput=()=>dial(num('phase'));
+function choose(n){stage=n;$('one').className=n===1?'on':'';$('two').className=n===2?'on':'';$('mass').value=n===1?1:2;$('phase').value=0;put('go',n===1?'Start bead sweep':'Start mix demo');idle(n===1?'Sweep 0° to 360° in six seconds.':'Illustrated merge, then timed phase oscillation.')}
+$('one').onclick=()=>{$('material').selectedIndex=0;choose(1)};
+$('two').onclick=()=>{$('material').selectedIndex=1;choose(2)};
+$('material').onchange=()=>choose($('material').selectedIndex?2:1);
+function run(){
+ if(statusText()!=='STABLE')return idle('Check the sample mass and drive rail.');
+ seconds=num('duration');if(stage===2&&(!Number.isInteger(seconds)||seconds<1||seconds>120))return idle('Choose 1–120 whole seconds.');
+ start=performance.now();progress=0;mode=stage===1?'SWEEP':'AUTO-MERGE';put('msg',stage===1?'Tracking a single node.':'Scripted contact · no physical merge prediction.')
+}
+$('go').onclick=run;$('stop').onclick=()=>idle();
+function send(s){
+ if(s==='STOP')return idle();
+ let m=/^(SET_PHASE|SET_MASS|AUTO_MIX):(\d+(?:\.\d+)?)$/.exec(s),x=m&&+m[2];
+ if(m&&m[1]==='SET_PHASE'&&x<=360){mode='REMOTE';progress=0;q=Math.round(x/.9);put('msg','Remote phase override. Stop restores A0.')}
+ else if(m&&m[1]==='SET_MASS'&&x>0&&x<=999){$('mass').value=x;put('msg','Mass updated.')}
+ else if(m&&m[1]==='AUTO_MIX'&&stage===2&&Number.isInteger(x)&&x>=1&&x<=120){$('duration').value=x;run()}
+ else put('msg','Invalid command or range. AUTO_MIX requires stage 02.')
+}
+$('consoleForm').onsubmit=e=>{e.preventDefault();send($('cmd').value.trim());$('cmd').value=''};
+for(let k of '123456789*0#'){let a=document.createElement('button');a.textContent=k;$('keys').append(a);a.onclick=()=>{
+ if(k==='*'){menu=(menu+1)%3;buf=''}else if(k==='#'){if(!buf)send('AUTO_MIX:'+$('duration').value);else if(menu===1)$('duration').value=buf;else send((menu?'SET_PHASE:':'SET_MASS:')+buf);buf=''}else if(buf.length<3)buf+=k;
+ put('entry',['Mass mg','Time s','Phase °'][menu]+' '+buf)}}
+setInterval(()=>{T=num('t');H=num('h')},2000);
+function tick(){
+ let elapsed=(performance.now()-start)/1000,s=statusText(),left='';
+ if(['SWEEP','AUTO-MERGE','MIX TIMER'].includes(mode)&&s!=='STABLE')idle('Sequence interrupted · '+s);
+ if(mode==='SWEEP'){q=Math.min(400,Math.round(elapsed*400/6));if(elapsed>=6)finish()}
+ if(mode==='AUTO-MERGE'||mode==='MIX TIMER'){
+ progress=Math.min(1,elapsed/3);q=Math.round(200*progress);
+ if(elapsed>=3+seconds)finish();else if(elapsed>=3){mode='MIX TIMER';q=200+Math.round(60*Math.sin(elapsed*2*Math.PI));left=' · '+Math.ceil(seconds+3-elapsed)+' s'}
+ }
+ put('angle',(q*.9).toFixed(1)+'° · '+(q*d()/400).toFixed(3)+' mm');
+ put('tout',num('t')+' °C');put('hout',num('h')+' %');put('vout',rail().toFixed(2)+' V · ADC '+adc());
+ put('gap','DHT22 · '+T+' °C / '+H+'% RH   ·   Target gap '+(12*d()).toFixed(2)+' mm');
+ put('oled',mode+left+'  /  '+s+'\nλ/2 '+d().toFixed(4)+' mm    '+(q*.9).toFixed(1)+'°    '+num('mass')+' mg');
+ put('caption',stage===1?'4 transmitters · White marker tracks one ideal pressure node.':'14 transmitters · Coloured markers show a scripted merge. Dashed lines remain equally spaced.');
+ put('timer','16 MHz / 400 ticks · ICR1 = 399 · delay '+q+' ticks / '+(q/16).toFixed(4)+' µs');
+ draw(s);scope()
+}
+function finish(){mode='DONE';put('msg','Sequence complete. Stop returns to manual control.')}
+function draw(s){
+ let c=$('chamber').getContext('2d');c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,550,420);
+ function box(x,y,w,h,color,r=4){c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+ function line(x,y,X,Y,color){c.strokeStyle=color;c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke()}
+ function label(x,y,a){c.fillStyle='#bdd1df';c.font='13px monospace';c.fillText(a,x,y)}
+ for(let x of [99,438]){box(x,19,13,380,'#3a5669');box(x+3,22,3,376,'#8399a6')}
+ for(let top of [true,false]){
+ box(76,top?12:387,398,21,'#526e81');box(150,top?31:380,250,9,'#27867e');
+ let n=stage===1?2:7,w=224/n;
+ for(let i=0;i<n;i++){let x=163+i*w,y=top?40:366;box(x+2,y,w-4,14,'#bdced7');box(x+5,y+(top?10:0),w-10,4,'#688594')}
+ }
+ let y0=223-q*26/400;
+ c.save();c.beginPath();c.rect(120,54,310,312);c.clip();
+ if(rail()>0){
+ for(let y=54;y<366;y++){let a=Math.sin((y-y0)*Math.PI/26)*rail()/12;
+ box(275-109*Math.abs(a),y,218*Math.abs(a),1,'rgba(57,211,196,'+(.19*Math.abs(a))+')',0);
+ for(let sign of [-1,1])line(275+sign*109*a,y,275+sign*109*Math.sin((y+1-y0)*Math.PI/26)*rail()/12,y+1,sign===1?'#53e8cb':'#64a4f5')}
+ c.setLineDash([4,5]);for(let i=-7;i<=7;i++)line(126,y0+i*26,424,y0+i*26,i?'#466377':'#bcf6eb');c.setLineDash([])
+ }
+ c.restore();
+ label(4,52,'UPPER');label(4,377,'LOWER');label(465,202,'λ/2');label(465,220,d().toFixed(3));label(465,238,'mm');
+ line(451,y0,451,y0+26,'#94aaba');for(let y of [y0,y0+26])line(445,y,457,y,'#94aaba');
+ function ball(y,r,color){c.beginPath();c.arc(275,y,r,0,7);c.fillStyle=color;c.shadowColor=color;c.shadowBlur=15;c.fill();c.shadowBlur=0;box(271,y-4,4,3,'#ffffffba')}
+ if(s==='STABLE'){if(stage===1)ball(y0,8,'#fff');else if(progress<1){ball(y0,7,'#53a8ff');ball(y0-26*(1-progress),7,'#ffdb56')}else ball(y0,9,'#76e69c')}
+ else{box(174,190,202,40,'#452d27');label(230,215,s)}
+}
+function scope(){
+ let c=$('scope').getContext('2d');c.clearRect(0,0,1200,220);c.font='22px monospace';
+ for(let i=0;i<4;i++){c.fillStyle='#183449';c.fillText('D'+(8+i),10,34+i*55);c.strokeStyle=i<2?'#08796b':'#3676cd';c.lineWidth=3;c.beginPath();
+ for(let j=0;j<=800;j++){let y=i*55+43-30*((((j+400-(i<2?0:q))%400)<200)^(i%2));c.lineTo(80+j*1.38,y)}c.stroke()}
+}
+function record(){
+ let r=[new Date().toISOString(),stage,$('material').value,T,H,rail().toFixed(2),(q*.9).toFixed(1),d().toFixed(4),num('mass'),statusText(),mode];rows.push(r);
+ put('log',r.slice(3,10).map((x,i)=>'THVPNMS'[i]+':'+x).join(','));
+ let c=$('trace').getContext('2d');c.clearRect(0,0,1600,160);c.font='19px monospace';
+ for(let i=0;i<=2;i++){c.fillStyle='#536982';c.fillText((360-i*180)+'°',0,20+i*64);c.fillStyle='#dce4ea';c.fillRect(70,14+i*64,1530,2)}
+ c.beginPath();c.strokeStyle='#078376';c.lineWidth=4;rows.slice(-150).forEach((r,i)=>c.lineTo(70+i*10.2,142-r[6]*128/360));c.stroke()
+}
+$('csv').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['utc,stage,sample,temp_C,rh_pct,rail_V,phase_deg,spacing_mm,mass_mg,demo_verdict,mode\n'+rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='Mixer_virtual.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+choose(1);tick();record();setInterval(tick,40);setInterval(record,200)
+</script></html>
